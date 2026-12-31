@@ -1103,6 +1103,18 @@ def GenerateAbOtaPackage(target_file, output_file, source_file=None):
     common.ZipWriteStr(output_zip, "apex_info.pb", ota_apex_info,
                        compress_type=zipfile.ZIP_STORED)
 
+  # Bind the local-import channel to the signed A/B archive. Android's
+  # generic metadata does not distinguish GApps from vanilla builds.
+  props = target_info.get("build.prop")
+  if props is not None and props.GetProp("ro.aospa.build.flavor"):
+    parts = [props.GetProp(key) for key in (
+        "ro.aospa.version.major", "ro.aospa.device", "ro.aospa.build.flavor")]
+    if not all(parts) or any("/" in part for part in parts):
+      raise ValueError("Incomplete Arcvelle OTA channel")
+    common.ZipWriteStr(output_zip, "META-INF/com/android/arcvelle-channel",
+                       "/".join(parts).encode("utf-8"),
+                       compress_type=zipfile.ZIP_STORED)
+
   # We haven't written the metadata entry yet, which will be handled in
   # FinalizeMetadata().
   common.ZipClose(output_zip)
